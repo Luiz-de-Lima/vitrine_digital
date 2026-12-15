@@ -6,41 +6,56 @@ import { getProduct } from "@/services/services";
 
 export default function Home() {
   const [products, setProducts] = useState([]);
-  const [isLoading, setIsloading] = useState(true);
+  const [isLoading, setIsLoading] = useState(true);
   const [selectedProduct, setSelectedProduct] = useState(null);
 
-  useEffect(() => {
-    const fetchProduct = async () => {
-      setIsloading(true);
-      try {
-        console.log("LOg1: Buscando produto");
-        const pruductData = await getProduct(10);
-        setProducts(pruductData);
-      } catch (error) {
-        console.error("LOG 2: FALHA CRÍTICA NA API:", error);
-      } finally {
-        setIsloading(false);
-      }
-    };
-    fetchProduct();
-  }, []);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
-  const product = products[0];
+  useEffect(() => {
+    let active = true;
+    getProduct()
+      .then((items) => {
+        if (active) setProducts(items);
+      })
+      .catch(() => {
+        if (active) setFailed(true);
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [attempt]);
 
   if (isLoading) {
+    return <p role="status" className="p-8 text-center">Carregando produtos...</p>;
+  }
+
+  if (failed) {
     return (
-      <div className="flex items-center justify-center min-h-screen">
-        <p>Carregando produto...</p>
-      </div>
+      <main className="p-8 text-center">
+        <p role="alert">Não foi possível carregar o catálogo.</p>
+        <button
+          type="button"
+          className="mt-4 rounded bg-indigo-600 px-4 py-2 text-white"
+          onClick={() => {
+            setFailed(false);
+            setIsLoading(true);
+            setAttempt((value) => value + 1);
+          }}
+        >
+          Tentar novamente
+        </button>
+      </main>
     );
   }
-  if (!product) {
-    return (
-      <div className="flex items-center justify-center min-h-screen">
-        <p>Produto não encontrado</p>
-      </div>
-    );
+
+  if (!products.length) {
+    return <p role="status" className="p-8 text-center">Nenhum produto disponível.</p>;
   }
+
   return (
     <main className="container mx-auto p-8">
       {selectedProduct && (
